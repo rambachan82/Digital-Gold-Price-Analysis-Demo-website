@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuraGold Analytics — Real-Time Digital Gold Price Analysis & Smart Buying Recommendation System</title>
+    
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        navy: {
+                            800: '#1E293B',
+                            900: '#0F172A',
+                            950: '#020617',
+                        },
+                        gold: {
+                            50: '#FCF9EE',
+                            100: '#F7EED0',
+                            200: '#EEDB9C',
+                            300: '#E4C364',
+                            400: '#D4AF37',
+                            500: '#C59B27',
+                            600: '#A67C1E',
+                            700: '#855E19',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Custom scrollbar & subtle animations */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        .dark ::-webkit-scrollbar-thumb { background: #334155; }
+
+        @keyframes flashGreen {
+            0% { background-color: rgba(5, 150, 105, 0.25); }
+            100% { background-color: transparent; }
+        }
+        @keyframes flashRed {
+            0% { background-color: rgba(220, 38, 38, 0.25); }
+            100% { background-color: transparent; }
+        }
+        .tick-up { animation: flashGreen 0.8s ease-out; }
+        .tick-down { animation: flashRed 0.8s ease-out; }
+
+        .page-section { display: none; animation: fadeIn 0.25s ease-in-out; }
+        .page-section.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Custom Range Slider */
+        input[type="range"] {
+            accent-color: #C59B27;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased transition-colors duration-200 overflow-x-hidden">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Persistent Top Live Market Ticker Bar -->
+    <div class="bg-navy-900 text-white border-b border-slate-800 sticky top-0 z-40">
+        <div class="flex items-center justify-between px-3 py-2 text-xs overflow-x-auto whitespace-nowrap gap-6 no-scrollbar">
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="relative flex h-2.5 w-2.5">
+                    <span id="live-dot-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span id="live-dot-core" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                </span>
+                <span class="font-semibold tracking-wider text-gold-400 uppercase">LIVE BULLION FEED</span>
+            </div>
+
+            <div class="flex items-center gap-6 font-mono">
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400">24K (99.9%):</span>
+                    <span id="ticker-24k" class="font-bold text-white">₹8,850.00/g</span>
+                    <span id="ticker-24k-chg" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-400">+0.00%</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400">22K (916):</span>
+                    <span id="ticker-22k" class="font-semibold text-slate-100">₹8,112.80/g</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400">18K:</span>
+                    <span id="ticker-18k" class="font-semibold text-slate-100">₹6,637.50/g</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400">8g (1 Pavan 22K):</span>
+                    <span id="ticker-pavan" class="font-semibold text-gold-300">₹64,902</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400">XAU/USD:</span>
+                    <span id="ticker-xau" class="font-semibold text-slate-100">$2,895.40</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-400">USD/INR:</span>
+                    <span id="ticker-usdinr" class="font-semibold text-slate-100">₹84.65</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Layout Wrapper -->
+    <div class="flex min-h-[calc(100vh-37px)]">
+        
+        <!-- Mobile Sidebar Overlay -->
+        <div id="sidebar-overlay" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/60 z-40 hidden lg:hidden backdrop-blur-sm"></div>
+
+        <!-- Left Navigation Sidebar -->
+        <aside id="sidebar" class="fixed lg:sticky top-[37px] left-0 z-40 w-64 h-[calc(100vh-37px)] bg-navy-900 text-slate-300 flex flex-col justify-between border-r border-slate-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+            <div class="overflow-y-auto p-4">
+                <!-- Brand Logo -->
+                <div class="flex items-center gap-3 px-2 py-3 mb-5 border-b border-slate-800/80">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 flex items-center justify-center text-navy-950 shadow-lg shadow-gold-500/20 shrink-0">
+                        <i data-lucide="gem" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-base font-bold text-white tracking-tight leading-tight">AuraGold <span class="text-gold-400">Analytics</span></h1>
+                        <p class="text-[10px] text-slate-400 font-medium tracking-wide uppercase">FinTech Decision Engine</p>
+                    </div>
+                </div>
+
+                <!-- Navigation Menu -->
+                <nav class="space-y-1">
+                    <p class="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Core Analytics</p>
+                    <button onclick="switchPage('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all bg-gold-500/15 text-gold-400 border border-gold-500/20">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                        <span>Dashboard</span>
+                    </button>
+                    <button onclick="switchPage('technical')" data-nav="technical" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800/70 hover:text-white">
+                        <i data-lucide="activity" class="w-4 h-4"></i>
+                        <span>Technical & Forecast</span>
+                    </button>
+                    <button onclick="switchPage('advisor')" data-nav="advisor" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800/70 hover:text-white">
+                        <i data-lucide="calculator" class="w-4 h-4"></i>
+                        <span>Smart Advisor & SIP</span>
+                    </button>
+
+                    <p class="px-3 pt-4 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Execution & Tools</p>
+                    <button onclick="switchPage('alerts')" data-nav="alerts" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800/70 hover:text-white">
+                        <div class="flex items-center gap-3">
+                            <i data-lucide="bell-ring" class="w-4 h-4"></i>
+                            <span>Price Alerts</span>
+                        </div>
+                        <span id="sidebar-alert-badge" class="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded-full bg-gold-500/20 text-gold-400">2</span>
+                    </button>
+                    <button onclick="switchPage('portfolio')" data-nav="portfolio" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800/70 hover:text-white">
+                        <i data-lucide="briefcase" class="w-4 h-4"></i>
+                        <span>Virtual Portfolio</span>
+                    </button>
+
+                    <p class="px-3 pt-4 text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Knowledge & Project</p>
+                    <button onclick="switchPage('insights')" data-nav="insights" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800/70 hover:text-white">
+                        <i data-lucide="book-open" class="w-4 h-4"></i>
+                        <span>Market Insights</span>
+                    </button>
+                    <button onclick="switchPage('about')" data-nav="about" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800/70 hover:text-white">
+                        <i data-lucide="cpu" class="w-4 h-4"></i>
+                        <span>About & Architecture</span>
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Sidebar Footer -->
+            <div class="p-4 border-t border-slate-800 bg-navy-950/50">
+                <div class="flex items-center justify-between text-xs mb-1">
+                    <span class="text-slate-400">B.Tech IT • Batch 8</span>
+                    <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-mono text-[10px]">v3.0 Live</span>
+                </div>
+                <p class="text-[11px] text-slate-500">Guide: Mrs. M. Saranya</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-w-0">
+            
+            <!-- Top Header Bar with Demo Controls & Theme Toggle -->
+            <header class="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-[37px] z-30 px-4 lg:px-6 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                            <i data-lucide="menu" class="w-5 h-5"></i>
+                        </button>
+                        <div>
+                            <h2 id="page-title" class="text-lg font-bold text-slate-900 dark:text-white leading-tight">Market Dashboard</h2>
+                            <p id="page-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Real-time 24K digital gold feed & composite buying signals</p>
+                        </div>
+                    </div>
+
+                    <!-- Demo Simulation Controls + Theme Toggle -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 gap-1">
+                            <span class="hidden sm:inline text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-2">Viva Demo:</span>
+                            <button id="btn-toggle-feed" onclick="toggleFeed()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-sm hover:bg-slate-50 dark:hover:bg-slate-600 transition">
+                                <i id="icon-toggle-feed" data-lucide="pause" class="w-3.5 h-3.5 text-amber-600"></i>
+                                <span id="text-toggle-feed">Pause</span>
+                            </button>
+                            <button onclick="simulateShock(-0.015)" title="Simulate sudden -1.5% market dip to trigger Buy signals & alerts" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition">
+                                <i data-lucide="trending-down" class="w-3.5 h-3.5"></i>
+                                <span>Dip -1.5%</span>
+                            </button>
+                            <button onclick="simulateShock(0.015)" title="Simulate sudden +1.5% market rally" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">
+                                <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+                                <span>Rally +1.5%</span>
+                            </button>
+                        </div>
+
+                        <button onclick="toggleTheme()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-gold-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Toggle Light/Dark Mode">
+                            <i id="theme-icon" data-lucide="moon" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dynamic Pages Container -->
+            <main class="p-4 lg:p-6 max-w-[1600px] w-full mx-auto space-y-6">
+
+                <!-- ========================================================= -->
+                <!-- PAGE 1: DASHBOARD (LIVE PRICES & SMART VERDICT)           -->
+                <!-- ========================================================= -->
+                <section id="page-dashboard" class="page-section active space-y-6">
+                    
+                    <!-- 4 KPI Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                        <!-- KPI 1: 24K Buy Price -->
+                        <div id="kpi-card-buy" class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm transition-colors">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">24K Digital Gold (Buy)</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-gold-100 dark:bg-gold-500/20 text-gold-700 dark:text-gold-300">99.9% Pure</span>
+                            </div>
+                            <div class="flex items-baseline gap-2">
+                                <span id="dash-buy-1g" class="text-2xl font-bold font-mono text-slate-900 dark:text-white">₹8,850.00</span>
+                                <span class="text-xs text-slate-500">/g</span>
+                            </div>
+                            <div class="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-mono">
+                                <span>10g: <strong id="dash-buy-10g" class="text-slate-700 dark:text-slate-200">₹88,500</strong></span>
+                                <span id="dash-gst-price" class="text-[11px] text-gold-600 dark:text-gold-400">+3% GST: ₹9,115.50</span>
+                            </div>
+                        </div>
+
+                        <!-- KPI 2: Sell Price & Spread -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Live Sell Price & Spread</span>
+                                <i data-lucide="arrow-left-right" class="w-4 h-4 text-slate-400"></i>
+                            </div>
+                            <div class="flex items-baseline gap-2">
+                                <span id="dash-sell-1g" class="text-2xl font-bold font-mono text-slate-900 dark:text-white">₹8,584.50</span>
+                                <span class="text-xs text-slate-500">/g</span>
+                            </div>
+                            <div class="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                                <span>Bid/Ask Spread: <strong class="font-mono text-slate-700 dark:text-slate-200">3.0%</strong></span>
+                                <span class="text-emerald-600 dark:text-emerald-400 font-medium">Instant Liquidity</span>
+                            </div>
+                        </div>
+
+                        <!-- KPI 3: 24h High / Low / Change -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Session Range & Change</span>
+                                <span id="dash-day-chg-badge" class="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400">+0.42%</span>
+                            </div>
+                            <div class="flex items-baseline justify-between font-mono text-sm mt-1">
+                                <div>
+                                    <span class="text-[11px] text-slate-400 block">HIGH</span>
+                                    <span id="dash-high" class="font-bold text-slate-900 dark:text-white">₹8,912.00</span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-[11px] text-slate-400 block">LOW</span>
+                                    <span id="dash-low" class="font-bold text-slate-900 dark:text-white">₹8,780.00</span>
+                                </div>
+                            </div>
+                            <div class="mt-2.5 w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                <div id="dash-range-bar" class="bg-gold-500 h-full rounded-full transition-all duration-500" style="width: 55%"></div>
+                            </div>
+                        </div>
+
+                        <!-- KPI 4: Active Alerts & Portfolio -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Active Price Alerts</span>
+                                <i data-lucide="bell" class="w-4 h-4 text-gold-500"></i>
+                            </div>
+                            <div class="flex items-baseline gap-2">
+                                <span id="dash-active-alerts" class="text-2xl font-bold font-mono text-slate-900 dark:text-white">2</span>
+                                <span class="text-xs text-slate-500">monitoring live</span>
+                            </div>
+                            <div class="mt-2 flex items-center justify-between text-xs">
+                                <span id="dash-triggered-alerts" class="text-slate-500 dark:text-slate-400">0 triggered today</span>
+                                <button onclick="switchPage('alerts')" class="text-gold-600 dark:text-gold-400 font-semibold hover:underline">Manage →</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Prominent Smart Buying Recommendation Engine Hero Card -->
+                    <div class="bg-gradient-to-br from-navy-900 via-navy-900 to-slate-800 text-white rounded-2xl p-6 shadow-lg border border-slate-700/80 relative overflow-hidden">
+                        <div class="absolute -right-12 -top-12 w-48 h-48 bg-gold-500/10 rounded-full blur-2xl pointer-events-none"></div>
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
+                            
+                            <!-- Left: Score & Verdict -->
+                            <div class="lg:col-span-5 space-y-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-gold-500/20 text-gold-300 border border-gold-500/30 flex items-center gap-1.5">
+                                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Smart Buying Recommendation Engine
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-4">
+                                    <div>
+                                        <div id="rec-verdict-badge" class="inline-block px-4 py-1.5 rounded-xl text-xl font-extrabold tracking-wide bg-emerald-500 text-white shadow-lg shadow-emerald-500/25">
+                                            BUY ON DIP
+                                        </div>
+                                        <p class="text-xs text-slate-400 mt-1.5">Real-time composite model (RSI + SMA + Bollinger + Momentum)</p>
+                                    </div>
+                                </div>
+
+                                <!-- Confidence Score Progress Bar -->
+                                <div class="space-y-1.5 pt-1">
+                                    <div class="flex justify-between text-xs font-semibold">
+                                        <span class="text-slate-300">Composite Buy Score</span>
+                                        <span id="rec-score-text" class="font-mono text-gold-400">72 / 100</span>
+                                    </div>
+                                    <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                                        <div id="rec-score-bar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-500 transition-all duration-500 rounded-full" style="width: 72%"></div>
+                                    </div>
+                                    <div class="flex justify-between text-[10px] text-slate-400 font-mono">
+                                        <span>0 (WAIT)</span>
+                                        <span>50 (HOLD)</span>
+                                        <span>100 (STRONG BUY)</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Right: Suggested Entry & Live Reasons -->
+                            <div class="lg:col-span-7 bg-slate-950/50 rounded-xl p-4 border border-slate-800 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                                    <span class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Live Analytical Signals</span>
+                                    <span class="text-xs font-mono text-gold-300">Suggested Entry Zone: <strong id="rec-entry-zone">₹8,790 – ₹8,860</strong></span>
+                                </div>
+                                <ul id="rec-reasons-list" class="space-y-2 text-xs text-slate-300">
+                                    <!-- Dynamically populated -->
+                                </ul>
+                                <div class="pt-2 flex flex-wrap gap-2">
+                                    <button onclick="switchPage('portfolio')" class="px-3.5 py-2 rounded-lg bg-gold-500 hover:bg-gold-600 text-navy-950 font-bold text-xs flex items-center gap-1.5 transition">
+                                        <i data-lucide="shopping-cart" class="w-3.5 h-3.5"></i> Quick Paper Buy
+                                    </button>
+                                    <button onclick="switchPage('alerts')" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs flex items-center gap-1.5 border border-slate-700 transition">
+                                        <i data-lucide="bell-plus" class="w-3.5 h-3.5 text-gold-400"></i> Set Target Alert
+                                    </button>
+                                    <button onclick="switchPage('advisor')" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs flex items-center gap-1.5 border border-slate-700 transition">
+                                        <i data-lucide="sliders" class="w-3.5 h-3.5 text-emerald-400"></i> Plan Tranches
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Chart + Live Feed Log -->
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                        <!-- Main Live Price Chart -->
+                        <div class="xl:col-span-8 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-900 dark:text-white">24K Digital Gold Price Action (INR/g)</h3>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Interactive live chart with moving average overlays</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <!-- Overlay Toggles -->
+                                    <label class="flex items-center gap-1.5 text-xs font-medium cursor-pointer bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg">
+                                        <input type="checkbox" id="toggle-sma20" checked onchange="updateMainChart()" class="rounded text-blue-600">
+                                        <span class="text-blue-600 dark:text-blue-400 font-semibold">SMA-20</span>
+                                    </label>
+                                    <label class="flex items-center gap-1.5 text-xs font-medium cursor-pointer bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg">
+                                        <input type="checkbox" id="toggle-ema50" checked onchange="updateMainChart()" class="rounded text-purple-600">
+                                        <span class="text-purple-600 dark:text-purple-400 font-semibold">EMA-50</span>
+                                    </label>
+                                    <!-- Timeframe Tabs -->
+                                    <div class="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-lg text-xs font-semibold">
+                                        <button onclick="setTimeframe('LIVE')" data-tf="LIVE" class="tf-btn px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">Live</button>
+                                        <button onclick="setTimeframe('1D')" data-tf="1D" class="tf-btn px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400">1D</button>
+                                        <button onclick="setTimeframe('1W')" data-tf="1W" class="tf-btn px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400">1W</button>
+                                        <button onclick="setTimeframe('1M')" data-tf="1M" class="tf-btn px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400">1M</button>
+                                        <button onclick="setTimeframe('6M')" data-tf="6M" class="tf-btn px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400">6M</button>
+                                        <button onclick="setTimeframe('1Y')" data-tf="1Y" class="tf-btn px-2.5 py-1 rounded-md text-slate-500 dark:text-slate-400">1Y</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="relative h-[320px] w-full">
+                                <canvas id="mainPriceChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Live Price Feed Log Table -->
+                        <div class="xl:col-span-4 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+                            <div class="flex items-center justify-between mb-3">
+                                <h3 class="text-base font-bold text-slate-900 dark:text-white">Live Market Tick Log</h3>
+                                <span class="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 2s Stream
+                                </span>
+                            </div>
+                            <div class="overflow-y-auto flex-1 max-h-[320px]">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="text-[11px] uppercase text-slate-400 border-b border-slate-200 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900">
+                                        <tr>
+                                            <th class="py-2">Time</th>
+                                            <th class="py-2">24K (₹/g)</th>
+                                            <th class="py-2 text-right">Delta</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="live-tick-log-body" class="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono">
+                                        <!-- Dynamically populated -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- PAGE 2: TECHNICAL ANALYSIS & FORECAST                     -->
+                <!-- ========================================================= -->
+                <section id="page-technical" class="page-section space-y-6">
+                    
+                    <!-- Top Indicator Summary Row -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <!-- RSI (14) Card -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">RSI (14) Momentum</span>
+                                <span id="tech-rsi-badge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">Neutral</span>
+                            </div>
+                            <div id="tech-rsi-val" class="text-3xl font-bold font-mono text-slate-900 dark:text-white mb-3">48.50</div>
+                            <div class="w-full h-2.5 bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500 rounded-full relative">
+                                <div id="tech-rsi-marker" class="w-3.5 h-3.5 bg-white border-2 border-navy-900 rounded-full absolute top-1/2 -translate-y-1/2 -translate-x-1/2 shadow transition-all duration-500" style="left: 48.5%"></div>
+                            </div>
+                            <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1.5">
+                                <span>0 Oversold (&lt;30)</span>
+                                <span>50</span>
+                                <span>Overbought (&gt;70) 100</span>
+                            </div>
+                        </div>
+
+                        <!-- Bollinger Bands Status -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Bollinger Bands (20, 2)</span>
+                                <span id="tech-bb-status" class="px-2 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700">Mid-Band</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 font-mono text-xs mt-3">
+                                <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800">
+                                    <span class="text-[10px] text-slate-400 block">UPPER</span>
+                                    <strong id="tech-bb-upper" class="text-rose-600 dark:text-rose-400">₹8,920</strong>
+                                </div>
+                                <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800">
+                                    <span class="text-[10px] text-slate-400 block">MIDDLE</span>
+                                    <strong id="tech-bb-mid" class="text-slate-900 dark:text-white">₹8,850</strong>
+                                </div>
+                                <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800">
+                                    <span class="text-[10px] text-slate-400 block">LOWER</span>
+                                    <strong id="tech-bb-lower" class="text-emerald-600 dark:text-emerald-400">₹8,780</strong>
+                                </div>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-2">Volatility Index: <strong id="tech-volatility" class="font-mono text-slate-800 dark:text-slate-200">0.42% (Low)</strong></p>
+                        </div>
+
+                        <!-- 7-Day AI Statistical Forecast Summary -->
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">7-Day Statistical Projection</span>
+                                <i data-lucide="trending-up" class="w-4 h-4 text-gold-500"></i>
+                            </div>
+                            <div id="tech-forecast-target" class="text-2xl font-bold font-mono text-gold-600 dark:text-gold-400">₹8,945.00</div>
+                            <p class="text-xs text-slate-500 mt-1">Confidence Range (95%): <strong id="tech-forecast-range" class="font-mono text-slate-800 dark:text-slate-200">₹8,810 – ₹9,080</strong></p>
+                            <p class="text-[11px] text-slate-400 mt-2">Model: Linear Regression + Momentum Drift</p>
+                        </div>
+                    </div>
+
+                    <!-- Dual Charts: Bollinger Bands & 7-Day Forecast -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <h3 class="text-base font-bold mb-1">Bollinger Bands Volatility Channel</h3>
+                            <p class="text-xs text-slate-500 mb-4">Price action relative to Upper & Lower 2σ standard deviation bands</p>
+                            <div class="h-[260px]"><canvas id="bollingerChart"></canvas></div>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <h3 class="text-base font-bold mb-1">7-Day AI Statistical Price Forecast</h3>
+                            <p class="text-xs text-slate-500 mb-4">Projected trend with upper/lower confidence interval</p>
+                            <div class="h-[260px]"><canvas id="forecastChart"></canvas></div>
+                        </div>
+                    </div>
+
+                    <!-- Moving Averages Matrix & Pivot Points -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <h3 class="text-base font-bold mb-3">Moving Averages Matrix</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm text-left">
+                                    <thead class="text-xs uppercase text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                                        <tr>
+                                            <th class="py-2">Indicator</th>
+                                            <th class="py-2">Value (₹/g)</th>
+                                            <th class="py-2 text-right">Signal</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ma-matrix-body" class="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-xs">
+                                        <!-- Dynamically populated -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <h3 class="text-base font-bold mb-3">Classic Pivot Points (Support & Resistance)</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm text-left">
+                                    <thead class="text-xs uppercase text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                                        <tr>
+                                            <th class="py-2">Level</th>
+                                            <th class="py-2">Price (₹/g)</th>
+                                            <th class="py-2 text-right">Interpretation</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="pivot-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-xs">
+                                        <!-- Dynamically populated -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Macro Factor Impact Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <span class="text-xs font-semibold text-slate-400">USD/INR Exchange Trend</span>
+                            <div class="text-lg font-bold text-emerald-600 mt-1">Bullish for INR Gold</div>
+                            <p class="text-xs text-slate-500 mt-1">Rupee depreciation cushions domestic gold prices against global dips.</p>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <span class="text-xs font-semibold text-slate-400">Global XAU/USD Momentum</span>
+                            <div class="text-lg font-bold text-gold-600 mt-1">Steady Accumulation</div>
+                            <p class="text-xs text-slate-500 mt-1">Central bank gold reserves expansion supports spot bullion floors.</p>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <span class="text-xs font-semibold text-slate-400">Indian Festive Demand Index</span>
+                            <div class="text-lg font-bold text-amber-600 mt-1">High (Wedding Season)</div>
+                            <p class="text-xs text-slate-500 mt-1">Strong physical & digital retail inflows across South & West India.</p>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <span class="text-xs font-semibold text-slate-400">Inflation Hedge Rating</span>
+                            <div class="text-lg font-bold text-emerald-600 mt-1">9.2 / 10 (Strong)</div>
+                            <p class="text-xs text-slate-500 mt-1">Historically outperforms Indian CPI inflation over 5+ year horizons.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- PAGE 3: SMART ADVISOR & CALCULATORS                       -->
+                <!-- ========================================================= -->
+                <section id="page-advisor" class="page-section space-y-6">
+                    
+                    <!-- Smart Buying Strategy Advisor -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center gap-2 mb-4">
+                            <i data-lucide="compass" class="w-5 h-5 text-gold-500"></i>
+                            <h3 class="text-lg font-bold">Smart Buying Strategy Advisor (Split Tranche Planner)</h3>
+                        </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                            <div class="lg:col-span-5 space-y-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-500 uppercase mb-1.5">Investment Budget (INR ₹)</label>
+                                    <input type="number" id="adv-budget" value="50000" min="500" step="500" oninput="calculateAdvisor()" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-base focus:ring-2 focus:ring-gold-500 outline-none">
+                                </div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1.5">Time Horizon</label>
+                                        <select id="adv-horizon" onchange="calculateAdvisor()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium outline-none">
+                                            <option value="short">Short (&lt; 1 Year)</option>
+                                            <option value="medium" selected>Medium (1–3 Years)</option>
+                                            <option value="long">Long (3+ Years)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1.5">Risk Appetite</label>
+                                        <select id="adv-risk" onchange="calculateAdvisor()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium outline-none">
+                                            <option value="conservative">Conservative</option>
+                                            <option value="moderate" selected>Moderate</option>
+                                            <option value="aggressive">Aggressive</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="p-3.5 rounded-xl bg-gold-50 dark:bg-gold-500/10 border border-gold-200 dark:border-gold-500/20 text-xs text-slate-700 dark:text-gold-200">
+                                    <strong>Why Split Tranches?</strong> Staggered buying reduces timing risk and automatically averages down your entry cost during intraday pullbacks. All gram estimates account for 3% GST.
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-7 space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Recommended Execution Plan</span>
+                                    <span id="adv-total-grams" class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">Est. Total: 5.485g (24K)</span>
+                                </div>
+                                <div id="adv-tranches-container" class="space-y-2.5">
+                                    <!-- Dynamically populated -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Digital Gold SIP Calculator + Instant Unit Converter -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <!-- SIP Calculator -->
+                        <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <h3 class="text-base font-bold mb-4">Digital Gold SIP & Wealth Calculator</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+                                <div class="space-y-4">
+                                    <div>
+                                        <div class="flex justify-between text-xs font-semibold mb-1">
+                                            <span>Monthly SIP</span>
+                                            <span id="sip-amt-label" class="font-mono text-gold-600">₹5,000</span>
+                                        </div>
+                                        <input type="range" id="sip-amt" min="500" max="100000" step="500" value="5000" oninput="calculateSIP()" class="w-full">
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between text-xs font-semibold mb-1">
+                                            <span>Expected Return (p.a.)</span>
+                                            <span id="sip-rate-label" class="font-mono text-gold-600">11%</span>
+                                        </div>
+                                        <input type="range" id="sip-rate" min="6" max="15" step="0.5" value="11" oninput="calculateSIP()" class="w-full">
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between text-xs font-semibold mb-1">
+                                            <span>Duration (Years)</span>
+                                            <span id="sip-years-label" class="font-mono text-gold-600">5 Years</span>
+                                        </div>
+                                        <input type="range" id="sip-years" min="1" max="20" step="1" value="5" oninput="calculateSIP()" class="w-full">
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-2 pt-2 font-mono text-xs">
+                                        <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800">
+                                            <span class="text-slate-400 block text-[10px]">INVESTED</span>
+                                            <strong id="sip-invested" class="text-sm">₹3,00,000</strong>
+                                        </div>
+                                        <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10">
+                                            <span class="text-emerald-600 dark:text-emerald-400 block text-[10px]">EST. VALUE</span>
+                                            <strong id="sip-total" class="text-sm text-emerald-700 dark:text-emerald-400">₹3,97,590</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="h-[220px] flex items-center justify-center">
+                                    <canvas id="sipChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Instant Gold Unit & GST Converter -->
+                        <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <h3 class="text-base font-bold mb-4">Instant Gold Unit & GST Converter</h3>
+                            <div class="grid grid-cols-2 gap-3 mb-4">
+                                <div>
+                                    <label class="text-xs font-semibold text-slate-500 block mb-1">Weight (Grams)</label>
+                                    <input type="number" id="conv-grams" value="8" min="0.1" step="0.5" oninput="updateConverter()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold">
+                                </div>
+                                <div>
+                                    <label class="text-xs font-semibold text-slate-500 block mb-1">Purity</label>
+                                    <select id="conv-purity" onchange="updateConverter()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-sm">
+                                        <option value="24K">24K (99.9% Pure)</option>
+                                        <option value="22K">22K (91.67% Hallmarked)</option>
+                                        <option value="18K">18K (75.0% Jewellery)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5 mb-4">
+                                <button onclick="setConvGrams(1)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-mono hover:bg-gold-100 dark:hover:bg-gold-500/20">1g</button>
+                                <button onclick="setConvGrams(8)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-mono hover:bg-gold-100 dark:hover:bg-gold-500/20">8g (1 Pavan)</button>
+                                <button onclick="setConvGrams(10)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-mono hover:bg-gold-100 dark:hover:bg-gold-500/20">10g</button>
+                                <button onclick="setConvGrams(100)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-mono hover:bg-gold-100 dark:hover:bg-gold-500/20">100g</button>
+                            </div>
+                            <div class="space-y-2 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 font-mono text-xs">
+                                <div class="flex justify-between"><span class="text-slate-500">Base Gold Value:</span><strong id="conv-base">₹70,800.00</strong></div>
+                                <div class="flex justify-between"><span class="text-slate-500">GST (3%):</span><strong id="conv-gst">₹2,124.00</strong></div>
+                                <div class="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-sm"><span class="font-sans font-bold">Total Payable:</span><strong id="conv-total" class="text-gold-600 dark:text-gold-400">₹72,924.00</strong></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Gold Investment Comparison Table -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <h3 class="text-base font-bold mb-4">Gold Investment Options Comparison (India)</h3>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left">
+                                <thead class="uppercase text-slate-400 bg-slate-50 dark:bg-slate-800/60">
+                                    <tr>
+                                        <th class="p-3 rounded-l-lg">Parameter</th>
+                                        <th class="p-3 text-gold-600 dark:text-gold-400 font-bold">Digital Gold (24K)</th>
+                                        <th class="p-3">Physical Jewellery</th>
+                                        <th class="p-3">Gold ETFs</th>
+                                        <th class="p-3 rounded-r-lg">Sovereign Gold Bonds</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                                    <tr><td class="p-3 font-semibold">Purity</td><td class="p-3 font-semibold text-emerald-600">99.9% (24K Insured)</td><td class="p-3">22K / 18K</td><td class="p-3">99.5%</td><td class="p-3">99.9% (RBI Backed)</td></tr>
+                                    <tr><td class="p-3 font-semibold">GST</td><td class="p-3">3% on Purchase</td><td class="p-3">3% + 5% on Making</td><td class="p-3">Nil</td><td class="p-3">Nil</td></tr>
+                                    <tr><td class="p-3 font-semibold">Making Charges</td><td class="p-3 text-emerald-600 font-semibold">0% (Nil)</td><td class="p-3 text-rose-600">8% – 25%</td><td class="p-3">0% (Expense Ratio ~0.5%)</td><td class="p-3">0% (+2.5% Interest p.a.)</td></tr>
+                                    <tr><td class="p-3 font-semibold">Storage Safety</td><td class="p-3">100% Vault Insured</td><td class="p-3">Locker Cost / Theft Risk</td><td class="p-3">Demat Account</td><td class="p-3">Demat / RBI Certificate</td></tr>
+                                    <tr><td class="p-3 font-semibold">Liquidity</td><td class="p-3 font-semibold text-emerald-600">24x7 Instant Sell</td><td class="p-3">Moderate (Deductions)</td><td class="p-3">Market Hours Only</td><td class="p-3">8-Yr Lock-in (5-Yr Exit)</td></tr>
+                                    <tr><td class="p-3 font-semibold">Min Investment</td><td class="p-3 font-semibold">₹10 / ₹100</td><td class="p-3">₹5,000+</td><td class="p-3">~₹70 (1 Unit)</td><td class="p-3">1 Gram (~₹8,850)</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- PAGE 4: PRICE ALERTS & WATCHLIST                          -->
+                <!-- ========================================================= -->
+                <section id="page-alerts" class="page-section space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        
+                        <!-- Create Price Alert Form -->
+                        <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <h3 class="text-base font-bold mb-4 flex items-center gap-2">
+                                <i data-lucide="bell-plus" class="w-4 h-4 text-gold-500"></i> Create Real-Time Price Alert
+                            </h3>
+                            <form id="alert-form" onsubmit="createAlert(event)" class="space-y-4">
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="text-xs font-semibold text-slate-500 block mb-1">Gold Purity</label>
+                                        <select id="alert-purity" onchange="updateAlertTargetPlaceholder()" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold">
+                                            <option value="24K">24K Digital Gold</option>
+                                            <option value="22K">22K Gold</option>
+                                            <option value="18K">18K Gold</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-xs font-semibold text-slate-500 block mb-1">Condition</label>
+                                        <select id="alert-condition" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold">
+                                            <option value="below">Drops Below (≤)</option>
+                                            <option value="above">Rises Above (≥)</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="text-xs font-semibold text-slate-500 block mb-1">Target Price (INR / gram)</label>
+                                    <input type="number" id="alert-target" step="0.5" required class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-base">
+                                    <div class="flex gap-1.5 mt-2">
+                                        <button type="button" onclick="applyAlertOffset(-0.01)" class="flex-1 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-mono font-semibold hover:bg-emerald-100">-1%</button>
+                                        <button type="button" onclick="applyAlertOffset(-0.005)" class="flex-1 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-mono font-semibold hover:bg-emerald-100">-0.5%</button>
+                                        <button type="button" onclick="applyAlertOffset(0.005)" class="flex-1 py-1 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-mono font-semibold hover:bg-rose-100">+0.5%</button>
+                                        <button type="button" onclick="applyAlertOffset(0.01)" class="flex-1 py-1 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 text-xs font-mono font-semibold hover:bg-rose-100">+1%</button>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="text-xs font-semibold text-slate-500 block mb-1.5">Notification Channels</label>
+                                    <div class="flex flex-wrap gap-3 text-xs">
+                                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="ch-sound" checked class="rounded text-gold-500"> Toast & Sound Chime</label>
+                                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="ch-email" checked class="rounded text-gold-500"> Email</label>
+                                        <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="ch-sms" class="rounded text-gold-500"> SMS</label>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="text-xs font-semibold text-slate-500 block mb-1">Note / Label (Optional)</label>
+                                    <input type="text" id="alert-note" placeholder="e.g., Buy 2g on Diwali dip" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+                                </div>
+
+                                <button type="submit" class="w-full py-2.5 rounded-xl bg-gold-500 hover:bg-gold-600 text-navy-950 font-bold text-sm shadow-sm transition">
+                                    Activate Price Alert
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- Active Alerts & Triggered History -->
+                        <div class="lg:col-span-7 space-y-6">
+                            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-base font-bold">Active Monitoring Alerts</h3>
+                                    <span class="text-xs text-slate-500">Checked every 2 seconds</span>
+                                </div>
+                                <div id="active-alerts-list" class="space-y-3">
+                                    <!-- Dynamically populated -->
+                                </div>
+                            </div>
+
+                            <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-base font-bold">Triggered Alerts History</h3>
+                                    <button onclick="clearTriggeredAlerts()" class="text-xs text-rose-600 hover:underline font-medium">Clear History</button>
+                                </div>
+                                <div id="triggered-alerts-list" class="space-y-2 text-xs">
+                                    <!-- Dynamically populated -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- PAGE 5: VIRTUAL PORTFOLIO & TRADE SIMULATOR               -->
+                <!-- ========================================================= -->
+                <section id="page-portfolio" class="page-section space-y-6">
+                    
+                    <!-- Portfolio KPI Summary -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <span class="text-[11px] font-semibold uppercase text-slate-400">Virtual Cash</span>
+                            <div id="port-cash" class="text-xl font-bold font-mono mt-1">₹1,00,000.00</div>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <span class="text-[11px] font-semibold uppercase text-slate-400">Gold Held (24K)</span>
+                            <div id="port-grams" class="text-xl font-bold font-mono text-gold-600 dark:text-gold-400 mt-1">0.0000 g</div>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <span class="text-[11px] font-semibold uppercase text-slate-400">Avg Buy Price</span>
+                            <div id="port-avg" class="text-xl font-bold font-mono mt-1">₹0.00</div>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <span class="text-[11px] font-semibold uppercase text-slate-400">Current Value</span>
+                            <div id="port-val" class="text-xl font-bold font-mono mt-1">₹0.00</div>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <span class="text-[11px] font-semibold uppercase text-slate-400">Unrealized P&L</span>
+                            <div id="port-pnl" class="text-xl font-bold font-mono mt-1 text-slate-500">₹0.00 (0.00%)</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <!-- Trade Execution Panel -->
+                        <div class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="text-base font-bold">Instant Paper Trade</h3>
+                                <button onclick="resetPortfolio()" class="text-xs text-rose-600 hover:underline font-semibold">Reset ₹1L</button>
+                            </div>
+                            <div class="grid grid-cols-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+                                <button id="tab-trade-buy" onclick="setTradeMode('BUY')" class="py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white shadow-sm">BUY 24K</button>
+                                <button id="tab-trade-sell" onclick="setTradeMode('SELL')" class="py-2 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300">SELL 24K</button>
+                            </div>
+                            <div>
+                                <label class="text-xs font-semibold text-slate-500 block mb-1">Amount in INR (₹)</label>
+                                <input type="number" id="trade-inr" value="10000" min="100" step="100" oninput="syncTradeInputs('inr')" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="text-xs font-semibold text-slate-500 block mb-1">Quantity in Grams (g)</label>
+                                <input type="number" id="trade-grams" value="1.097" min="0.01" step="0.01" oninput="syncTradeInputs('grams')" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold">
+                            </div>
+                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-xs font-mono space-y-1">
+                                <div class="flex justify-between"><span class="text-slate-500">Live 24K Rate:</span><strong id="trade-live-rate">₹8,850.00/g</strong></div>
+                                <div class="flex justify-between"><span class="text-slate-500">GST (3% on Buy):</span><strong id="trade-gst-amt">₹291.26</strong></div>
+                            </div>
+                            <button id="btn-execute-trade" onclick="executeTrade()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow transition">
+                                Execute Virtual Buy
+                            </button>
+                        </div>
+
+                        <!-- Transaction History Ledger -->
+                        <div class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-base font-bold">Transaction History Ledger</h3>
+                                <button onclick="exportPortfolioCSV()" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1.5">
+                                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+                                </button>
+                            </div>
+                            <div class="overflow-x-auto max-h-[340px]">
+                                <table class="w-full text-xs text-left">
+                                    <thead class="uppercase text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                                        <tr>
+                                            <th class="py-2">Time</th>
+                                            <th class="py-2">Type</th>
+                                            <th class="py-2">Rate (₹/g)</th>
+                                            <th class="py-2">Grams</th>
+                                            <th class="py-2 text-right">Total (₹)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="port-history-body" class="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
+                                        <!-- Dynamically populated -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- PAGE 6: MARKET INSIGHTS & GOLD GUIDE                      -->
+                <!-- ========================================================= -->
+                <section id="page-insights" class="page-section space-y-6">
+                    
+                    <!-- Live Indian Cities Gold Rate Table -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h3 class="text-base font-bold">Live Major Indian Cities Gold Rates</h3>
+                                <p class="text-xs text-slate-500">Dynamically synced with live spot bullion feed + regional bullion spreads</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs font-semibold">Updated Live</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left">
+                                <thead class="uppercase text-slate-400 bg-slate-50 dark:bg-slate-800/60">
+                                    <tr>
+                                        <th class="p-3 rounded-l-lg">City</th>
+                                        <th class="p-3">24K (1g)</th>
+                                        <th class="p-3">24K (8g / Pavan)</th>
+                                        <th class="p-3">22K (1g)</th>
+                                        <th class="p-3 rounded-r-lg">22K (8g / Pavan)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="city-rates-body" class="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
+                                    <!-- Dynamically populated -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Investor Knowledge Hub (4 Rich Cards) -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <h4 class="font-bold text-sm text-gold-600 dark:text-gold-400 mb-2">1. What is 999.9 Digital Gold & Vault Insurance?</h4>
+                            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Every gram of Digital Gold you purchase is backed 1:1 by physical 24K (99.9% pure) gold stored in LBMA-accredited, fully insured vaults (e.g., Brink's, Sequel) audited by independent trustees like IDBI Trusteeship.</p>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <h4 class="font-bold text-sm text-gold-600 dark:text-gold-400 mb-2">2. Indian Taxation Rules (STCG, LTCG & 3% GST)</h4>
+                            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">A 3% GST applies at purchase. Capital gains held for &le; 24 months are taxed at your income slab (STCG). Holdings &gt; 24 months qualify for Long-Term Capital Gains (LTCG) at 12.5% without indexation under current Indian tax rules.</p>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <h4 class="font-bold text-sm text-gold-600 dark:text-gold-400 mb-2">3. Best Practices for Averaging & Gold SIPs</h4>
+                            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Avoid lump-sum buying during sharp rallies (RSI &gt; 70). Instead, allocate 10–15% of your portfolio to gold via automated monthly SIPs or buy in 3 split tranches when RSI dips below 40.</p>
+                        </div>
+                        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800">
+                            <h4 class="font-bold text-sm text-gold-600 dark:text-gold-400 mb-2">4. Physical Conversion & Redemption Process</h4>
+                            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">Digital gold can be sold 24x7 for instant bank settlement or redeemed as minted 24K coins/bars (starting from 1g) delivered via insured courier, subject to nominal minting & delivery charges.</p>
+                        </div>
+                    </div>
+
+                    <!-- Interactive FAQ Accordion -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <h3 class="text-base font-bold mb-4">Frequently Asked Questions</h3>
+                        <div class="space-y-2" id="faq-container">
+                            <!-- Dynamically populated -->
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================================= -->
+                <!-- PAGE 7: ABOUT PROJECT & SYSTEM ARCHITECTURE               -->
+                <!-- ========================================================= -->
+                <section id="page-about" class="page-section space-y-6">
+                    
+                    <!-- Academic Header Card -->
+                    <div class="bg-gradient-to-r from-navy-900 to-slate-800 text-white rounded-2xl p-6 border border-slate-700 shadow-lg">
+                        <div class="flex flex-wrap items-center justify-between gap-4">
+                            <div>
+                                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-gold-500/20 text-gold-300 border border-gold-500/30">B.Tech Information Technology • 3rd Year Project</span>
+                                <h2 class="text-2xl font-extrabold mt-2">Real-Time Digital Gold Price Analysis and Smart Buying Recommendation System</h2>
+                                <p class="text-sm text-slate-300 mt-1">Domain: <strong class="text-gold-400">Financial Technology (FinTech)</strong> &nbsp;|&nbsp; Batch: <strong class="text-white">Batch 8</strong> &nbsp;|&nbsp; Project Guide: <strong class="text-emerald-400">Mrs. M. Saranya</strong></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Team Members Cards -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <h3 class="text-base font-bold mb-4">Project Team — Batch 8</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div class="p-4 rounded-xl bg-gold-50 dark:bg-gold-500/10 border border-gold-200 dark:border-gold-500/30">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-gold-500 text-navy-950">Team Lead</span>
+                                <h4 class="font-bold text-base mt-2">RAMBACHAN S</h4>
+                                <p class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1">Reg: 720824106082</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">Member</span>
+                                <h4 class="font-bold text-base mt-2">RAJADURAI S</h4>
+                                <p class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1">Reg: 720824106081</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">Member</span>
+                                <h4 class="font-bold text-base mt-2">MIDHUNESHWARAN K L</h4>
+                                <p class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1">Reg: 720824106066</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">Member</span>
+                                <h4 class="font-bold text-base mt-2">SANJAI M</h4>
+                                <p class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-1">Reg: 720824106091</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- System Architecture 5-Stage Pipeline -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <h3 class="text-base font-bold mb-5">System Architecture Pipeline</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-5 gap-3 items-stretch">
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center flex flex-col justify-center">
+                                <div class="text-xs font-mono font-bold text-gold-600 mb-1">STAGE 1</div>
+                                <div class="font-bold text-sm">Market Data Feed</div>
+                                <p class="text-[11px] text-slate-500 mt-1">2s Real-Time Bullion Tick Stream (24K, 22K, 18K, XAU/USD)</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center flex flex-col justify-center">
+                                <div class="text-xs font-mono font-bold text-gold-600 mb-1">STAGE 2</div>
+                                <div class="font-bold text-sm">Normalization</div>
+                                <p class="text-[11px] text-slate-500 mt-1">Rolling Time-Series Buffer, Spread & 3% GST Engine</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center flex flex-col justify-center">
+                                <div class="text-xs font-mono font-bold text-gold-600 mb-1">STAGE 3</div>
+                                <div class="font-bold text-sm">Technical Engine</div>
+                                <p class="text-[11px] text-slate-500 mt-1">RSI(14), SMA/EMA Matrix, Bollinger Bands & Pivots</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-gold-50 dark:bg-gold-500/10 border border-gold-300 dark:border-gold-500/40 text-center flex flex-col justify-center">
+                                <div class="text-xs font-mono font-bold text-gold-600 mb-1">STAGE 4</div>
+                                <div class="font-bold text-sm">Smart Verdict Model</div>
+                                <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">Weighted Composite Score (0–100) & Entry Zone Logic</p>
+                            </div>
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center flex flex-col justify-center">
+                                <div class="text-xs font-mono font-bold text-gold-600 mb-1">STAGE 5</div>
+                                <div class="font-bold text-sm">Alerts & UI Layer</div>
+                                <p class="text-[11px] text-slate-500 mt-1">Web Audio Alerts, Paper Trading & Interactive Charts</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recommendation Algorithm Formula -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <h3 class="text-base font-bold mb-3">Smart Buying Recommendation Formula</h3>
+                        <p class="text-xs text-slate-500 mb-4">Composite Buy Score = (0.35 × RSI_Score) + (0.30 × Trend_SMA_Score) + (0.20 × Bollinger_%B_Score) + (0.15 × Momentum_Score)</p>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800"><strong class="text-gold-600">35% Weight</strong><br>RSI(14) Mean Reversion</div>
+                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800"><strong class="text-gold-600">30% Weight</strong><br>SMA(10) vs SMA(30) Trend</div>
+                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800"><strong class="text-gold-600">20% Weight</strong><br>Bollinger Band %B Position</div>
+                            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800"><strong class="text-gold-600">15% Weight</strong><br>Short-Term Rate of Change</div>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- CORE APPLICATION JAVASCRIPT ENGINE                                        -->
+    <!-- ========================================================================= -->
+    <script>
+        // --- 1. GLOBAL STATE & CONFIGURATION ---
+        const STATE = {
+            isLive: true,
+            currentPage: 'dashboard',
+            timeframe: 'LIVE',
+            basePrice: 8850.00,
+            currentPrice: 8850.00,
+            prevPrice: 8850.00,
+            openPrice: 8825.00,
+            usdInr: 84.65,
+            xauUsd: 2895.40,
+            prices: [],     // 120 rolling points
+            timestamps: [],
+            tickLog: [],
+            tradeMode: 'BUY',
+            alerts: [],
+            triggeredAlerts: [],
+            portfolio: {
+                cash: 100000,
+                grams: 0,
+                avgBuyPrice: 0,
+                history: []
+            }
+        };
+
+        let charts = { main: null, bollinger: null, forecast: null, sip: null };
+        let tickInterval = null;
+
+        // --- 2. FORMATTING HELPERS ---
+        const fmtINR = (n, decimals = 2) => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+        const fmtTime = (d) => d.toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        // --- 3. INITIAL DATA GENERATION (120 POINTS) ---
+        function initHistoricalData() {
+            let p = 8810.00;
+            const now = Date.now();
+            for (let i = 119; i >= 0; i--) {
+                const change = (Math.random() - 0.48) * 9.5;
+                p = Math.max(8650, Math.min(9100, p + change));
+                STATE.prices.push(Number(p.toFixed(2)));
+                STATE.timestamps.push(fmtTime(new Date(now - i * 2000)));
+            }
+            STATE.openPrice = STATE.prices[0];
+            STATE.currentPrice = STATE.prices[STATE.prices.length - 1];
+            STATE.prevPrice = STATE.prices[STATE.prices.length - 2];
+
+            // Populate initial tick log
+            for (let i = STATE.prices.length - 1; i >= STATE.prices.length - 12; i--) {
+                const delta = STATE.prices[i] - STATE.prices[i - 1];
+                STATE.tickLog.push({ time: STATE.timestamps[i], price: STATE.prices[i], delta });
+            }
+        }
+
+        // --- 4. LOCALSTORAGE PERSISTENCE (ALERTS & PORTFOLIO) ---
+        function loadPersistedData() {
+            try {
+                const savedAlerts = localStorage.getItem('auragold_alerts');
+                const savedTriggered = localStorage.getItem('auragold_triggered');
+                const savedPort = localStorage.getItem('auragold_portfolio');
+
+                if (savedAlerts) {
+                    STATE.alerts = JSON.parse(savedAlerts);
+                } else {
+                    STATE.alerts = [
+                        { id: 1, purity: '24K', condition: 'below', target: Number((STATE.currentPrice * 0.992).toFixed(2)), sound: true, email: true, sms: false, note: 'Buy dip tranche 1' },
+                        { id: 2, purity: '24K', condition: 'above', target: Number((STATE.currentPrice * 1.012).toFixed(2)), sound: true, email: false, sms: true, note: 'Profit booking alert' }
+                    ];
+                }
+                if (savedTriggered) STATE.triggeredAlerts = JSON.parse(savedTriggered);
+                if (savedPort) STATE.portfolio = JSON.parse(savedPort);
+            } catch (e) { console.error('Storage load error:', e); }
+        }
+
+        function savePersistedData() {
+            try {
+                localStorage.setItem('auragold_alerts', JSON.stringify(STATE.alerts));
+                localStorage.setItem('auragold_triggered', JSON.stringify(STATE.triggeredAlerts));
+                localStorage.setItem('auragold_portfolio', JSON.stringify(STATE.portfolio));
+            } catch (e) {}
+        }
+
+        // --- 5. TECHNICAL INDICATORS ENGINE ---
+        function calcSMA(arr, period) {
+            if (arr.length < period) return arr[arr.length - 1];
+            const slice = arr.slice(-period);
+            return slice.reduce((a, b) => a + b, 0) / period;
+        }
+
+        function calcEMA(arr, period) {
+            const k = 2 / (period + 1);
+            let ema = arr[0];
+            for (let i = 1; i < arr.length; i++) ema = arr[i] * k + ema * (1 - k);
+            return ema;
+        }
+
+        function calcRSI(arr, period = 14) {
+            if (arr.length < period + 1) return 50;
+            let gains = 0, losses = 0;
+            for (let i = arr.length - period; i < arr.length; i++) {
+                const diff = arr[i] - arr[i - 1];
+                if (diff >= 0) gains += diff; else losses -= diff;
+            }
+            if (losses === 0) return 100;
+            const rs = (gains / period) / (losses / period);
+            return 100 - (100 / (1 + rs));
+        }
+
+        function calcBollinger(arr, period = 20, mult = 2) {
+            const slice = arr.slice(-period);
+            const mean = slice.reduce((a, b) => a + b, 0) / slice.length;
+            const variance = slice.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / slice.length;
+            const std = Math.sqrt(variance);
+            return { upper: mean + mult * std, mid: mean, lower: mean - mult * std, std };
+        }
+
+        function computeRecommendation() {
+            const p = STATE.currentPrice;
+            const rsi = calcRSI(STATE.prices, 14);
+            const sma10 = calcSMA(STATE.prices, 10);
+            const sma30 = calcSMA(STATE.prices, 30);
+            const bb = calcBollinger(STATE.prices, 20, 2);
+            const pctB = bb.upper === bb.lower ? 0.5 : (p - bb.lower) / (bb.upper - bb.lower);
+            const mom = ((p - STATE.prices[STATE.prices.length - 6]) / STATE.prices[STATE.prices.length - 6]) * 100;
+
+            // Weighted Composite Score (0 - 100)
+            // 1. RSI (35%): Lower RSI = Higher Buy Score
+            const rsiScore = Math.max(0, Math.min(100, 100 - ((rsi - 20) / 60) * 100));
+            // 2. Trend SMA (30%): Slight dip below SMA30 is good entry, strong uptrend is good
+            const smaDiffPct = ((sma10 - sma30) / sma30) * 100;
+            const trendScore = Math.max(10, Math.min(95, 55 - smaDiffPct * 25));
+            // 3. Bollinger %B (20%): Closer to lower band = Higher Buy Score
+            const bbScore = Math.max(0, Math.min(100, (1 - pctB) * 100));
+            // 4. Momentum (15%)
+            const momScore = Math.max(10, Math.min(90, 50 - mom * 20));
+
+            const score = Math.round(rsiScore * 0.35 + trendScore * 0.30 + bbScore * 0.20 + momScore * 0.15);
+
+            let verdict = 'HOLD', color = 'bg-amber-500';
+            if (score >= 75) { verdict = 'STRONG BUY'; color = 'bg-emerald-600'; }
+            else if (score >= 60) { verdict = 'BUY ON DIP'; color = 'bg-emerald-500'; }
+            else if (score >= 48) { verdict = 'ACCUMULATE'; color = 'bg-gold-500 text-navy-950'; }
+            else if (score >= 35) { verdict = 'HOLD'; color = 'bg-amber-500'; }
+            else { verdict = 'WAIT / OVERBOUGHT'; color = 'bg-rose-600'; }
+
+            const reasons = [
+                `RSI(14) is at <strong>${rsi.toFixed(1)}</strong> — ${rsi < 35 ? 'Oversold zone signaling strong buying value.' : rsi > 65 ? 'Approaching overbought territory; avoid chasing.' : 'Balanced neutral momentum.'}`,
+                `Price (${fmtINR(p)}) is trading <strong>${p < bb.mid ? 'below' : 'above'}</strong> the 20-period Bollinger Mid-Band (${fmtINR(bb.mid)}).`,
+                `Short-term SMA(10) at ${fmtINR(sma10)} vs SMA(30) at ${fmtINR(sma30)} indicates <strong>${sma10 >= sma30 ? 'Bullish' : 'Pullback'}</strong> structure.`,
+                `Suggested limit entry zone: <strong>${fmtINR(bb.lower)} – ${fmtINR(bb.mid)}</strong> for optimal risk-reward.`
+            ];
+
+            return { score, verdict, color, reasons, rsi, bb, sma10, sma30 };
+        }
+
+        // --- 6. REAL-TIME TICK ENGINE & DEMO CONTROLS ---
+        function marketTick(forcedShock = 0) {
+            STATE.prevPrice = STATE.currentPrice;
+            const noise = forcedShock !== 0 ? (STATE.currentPrice * forcedShock) : ((Math.random() - 0.495) * 6.5);
+            STATE.currentPrice = Number(Math.max(8200, STATE.currentPrice + noise).toFixed(2));
+            STATE.xauUsd = Number((STATE.xauUsd + (noise / 3.1)).toFixed(2));
+
+            const nowStr = fmtTime(new Date());
+            STATE.prices.push(STATE.currentPrice);
+            STATE.timestamps.push(nowStr);
+            if (STATE.prices.length > 120) {
+                STATE.prices.shift();
+                STATE.timestamps.shift();
+            }
+
+            STATE.tickLog.unshift({ time: nowStr, price: STATE.currentPrice, delta: STATE.currentPrice - STATE.prevPrice });
+            if (STATE.tickLog.length > 20) STATE.tickLog.pop();
+
+            checkPriceAlerts();
+            updateAllUI();
+        }
+
+        function toggleFeed() {
+            STATE.isLive = !STATE.isLive;
+            document.getElementById('text-toggle-feed').textContent = STATE.isLive ? 'Pause' : 'Resume';
+            document.getElementById('live-dot-core').className = `relative inline-flex rounded-full h-2.5 w-2.5 ${STATE.isLive ? 'bg-emerald-500' : 'bg-amber-500'}`;
+            document.getElementById('live-dot-ping').style.display = STATE.isLive ? 'inline-flex' : 'none';
+            showToast(STATE.isLive ? 'Live Market Feed Resumed' : 'Live Market Feed Paused', 'info');
+        }
+
+        function simulateShock(pct) {
+            marketTick(pct);
+            showToast(pct < 0 ? 'Simulated -1.5% Market Dip! Check Buy Signals & Alerts.' : 'Simulated +1.5% Market Rally!', pct < 0 ? 'success' : 'warning');
+        }
+
+        // --- 7. WEB AUDIO CHIME & TOAST NOTIFICATIONS ---
+        function playChime() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.18);
+                gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.start(); osc.stop(ctx.currentTime + 0.4);
+            } catch (e) {}
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                warning: 'bg-amber-500 text-navy-950 border-amber-400',
+                alert: 'bg-navy-900 text-white border-gold-500',
+                info: 'bg-slate-800 text-white border-slate-700'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto p-3.5 rounded-xl border shadow-xl text-xs font-semibold flex items-center justify-between gap-3 transition-all ${colors[type] || colors.info}`;
+            el.innerHTML = `<span>${msg}</span><button onclick="this.parentElement.remove()" class="opacity-70 hover:opacity-100">✕</button>`;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 4500);
+        }
+
+        // --- 8. UI UPDATE ORCHESTRATOR ---
+        function updateAllUI() {
+            const p24 = STATE.currentPrice;
+            const p22 = p24 * 0.9167;
+            const p18 = p24 * 0.75;
+            const dayChgPct = ((p24 - STATE.openPrice) / STATE.openPrice) * 100;
+            const isUp = p24 >= STATE.prevPrice;
+
+            // Top Ticker
+            document.getElementById('ticker-24k').textContent = fmtINR(p24) + '/g';
+            const chgEl = document.getElementById('ticker-24k-chg');
+            chgEl.textContent = `${dayChgPct >= 0 ? '+' : ''}${dayChgPct.toFixed(2)}%`;
+            chgEl.className = `px-1.5 py-0.5 rounded text-[10px] font-semibold ${dayChgPct >= 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`;
+            document.getElementById('ticker-22k').textContent = fmtINR(p22) + '/g';
+            document.getElementById('ticker-18k').textContent = fmtINR(p18) + '/g';
+            document.getElementById('ticker-pavan').textContent = fmtINR(p22 * 8, 0);
+            document.getElementById('ticker-xau').textContent = '$' + STATE.xauUsd.toFixed(2);
+
+            // Dashboard KPIs
+            const buyCard = document.getElementById('kpi-card-buy');
+            buyCard.classList.remove('tick-up', 'tick-down');
+            void buyCard.offsetWidth;
+            buyCard.classList.add(isUp ? 'tick-up' : 'tick-down');
+
+            document.getElementById('dash-buy-1g').textContent = fmtINR(p24);
+            document.getElementById('dash-buy-10g').textContent = fmtINR(p24 * 10, 0);
+            document.getElementById('dash-gst-price').textContent = `+3% GST: ${fmtINR(p24 * 1.03)}`;
+            document.getElementById('dash-sell-1g').textContent = fmtINR(p24 * 0.97);
+
+            const high = Math.max(...STATE.prices);
+            const low = Math.min(...STATE.prices);
+            document.getElementById('dash-high').textContent = fmtINR(high);
+            document.getElementById('dash-low').textContent = fmtINR(low);
+            document.getElementById('dash-range-bar').style.width = `${Math.max(5, Math.min(100, ((p24 - low) / (high - low || 1)) * 100))}%`;
+            const dashBadge = document.getElementById('dash-day-chg-badge');
+            dashBadge.textContent = `${dayChgPct >= 0 ? '+' : ''}${dayChgPct.toFixed(2)}%`;
+            dashBadge.className = `px-2 py-0.5 rounded-full text-xs font-mono font-bold ${dayChgPct >= 0 ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400' : 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400'}`;
+
+            document.getElementById('dash-active-alerts').textContent = STATE.alerts.length;
+            document.getElementById('sidebar-alert-badge').textContent = STATE.alerts.length;
+            document.getElementById('dash-triggered-alerts').textContent = `${STATE.triggeredAlerts.length} triggered today`;
+
+            // Recommendation Engine
+            const rec = computeRecommendation();
+            const badge = document.getElementById('rec-verdict-badge');
+            badge.textContent = rec.verdict;
+            badge.className = `inline-block px-4 py-1.5 rounded-xl text-xl font-extrabold tracking-wide shadow-lg ${rec.color}`;
+            document.getElementById('rec-score-text').textContent = `${rec.score} / 100`;
+            document.getElementById('rec-score-bar').style.width = `${rec.score}%`;
+            document.getElementById('rec-entry-zone').textContent = `${fmtINR(rec.bb.lower, 0)} – ${fmtINR(rec.bb.mid, 0)}`;
+            document.getElementById('rec-reasons-list').innerHTML = rec.reasons.map(r => `<li class="flex items-start gap-2"><span class="text-gold-400 mt-0.5">•</span><span>${r}</span></li>`).join('');
+
+            // Live Tick Log
+            document.getElementById('live-tick-log-body').innerHTML = STATE.tickLog.slice(0, 10).map(t => `
+                <tr>
+                    <td class="py-2 text-slate-500">${t.time}</td>
+                    <td class="py-2 font-bold">${fmtINR(t.price)}</td>
+                    <td class="py-2 text-right font-semibold ${t.delta >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${t.delta >= 0 ? '+' : ''}${t.delta.toFixed(2)}</td>
+                </tr>
+            `).join('');
+
+            // Update active page specifics
+            updateMainChart();
+            if (STATE.currentPage === 'technical') updateTechnicalPage(rec);
+            if (STATE.currentPage === 'advisor') { calculateAdvisor(); updateConverter(); }
+            if (STATE.currentPage === 'portfolio') updatePortfolioUI();
+            if (STATE.currentPage === 'insights') updateCityRates();
+        }
+
+        // --- 9. CHART.JS RENDERING ---
+        function getChartColors() {
+            const dark = document.documentElement.classList.contains('dark');
+            return {
+                grid: dark ? 'rgba(51, 65, 85, 0.4)' : 'rgba(226, 232, 240, 0.8)',
+                text: dark ? '#94a3b8' : '#64748b'
+            };
+        }
+
+        function setTimeframe(tf) {
+            STATE.timeframe = tf;
+            document.querySelectorAll('.tf-btn').forEach(b => {
+                const active = b.dataset.tf === tf;
+                b.className = `tf-btn px-2.5 py-1 rounded-md ${active ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'text-slate-500 dark:text-slate-400'}`;
+            });
+            updateMainChart();
+        }
+
+        function updateMainChart() {
+            const ctx = document.getElementById('mainPriceChart');
+            if (!ctx) return;
+            const c = getChartColors();
+            const sliceCount = STATE.timeframe === 'LIVE' ? 40 : 100;
+            const data = STATE.prices.slice(-sliceCount);
+            const labels = STATE.timestamps.slice(-sliceCount);
+
+            const sma20 = data.map((_, i, arr) => calcSMA(arr.slice(0, i + 1), Math.min(20, i + 1)));
+            const ema50 = data.map((_, i, arr) => calcEMA(arr.slice(0, i + 1), Math.min(50, i + 1)));
+
+            const datasets = [{
+                label: '24K Price (₹/g)',
+                data,
+                borderColor: '#C59B27',
+                backgroundColor: 'rgba(197, 155, 39, 0.12)',
+                borderWidth: 2.5,
+                fill: true,
+                tension: 0.3,
+                pointRadius: 0
+            }];
+
+            if (document.getElementById('toggle-sma20')?.checked) {
+                datasets.push({ label: 'SMA-20', data: sma20, borderColor: '#2563EB', borderWidth: 1.5, borderDash: [4, 4], pointRadius: 0, tension: 0.3 });
+            }
+            if (document.getElementById('toggle-ema50')?.checked) {
+                datasets.push({ label: 'EMA-50', data: ema50, borderColor: '#9333EA', borderWidth: 1.5, pointRadius: 0, tension: 0.3 });
+            }
+
+            if (charts.main) {
+                charts.main.data.labels = labels;
+                charts.main.data.datasets = datasets;
+                charts.main.options.scales.x.grid.color = c.grid;
+                charts.main.options.scales.y.grid.color = c.grid;
+                charts.main.options.scales.x.ticks.color = c.text;
+                charts.main.options.scales.y.ticks.color = c.text;
+                charts.main.update('none');
+            } else {
+                charts.main = new Chart(ctx, {
+                    type: 'line',
+                    data: { labels, datasets },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: { grid: { color: c.grid }, ticks: { color: c.text, maxTicksLimit: 7 } },
+                            y: { grid: { color: c.grid }, ticks: { color: c.text, callback: v => '₹' + v } }
+                        }
+                    }
+                });
+            }
+        }
+
+        // --- 10. PAGE 2: TECHNICAL ANALYSIS & FORECAST ---
+        function updateTechnicalPage(rec) {
+            const p = STATE.currentPrice;
+            document.getElementById('tech-rsi-val').textContent = rec.rsi.toFixed(2);
+            document.getElementById('tech-rsi-marker').style.left = `${rec.rsi}%`;
+            const rsiBadge = document.getElementById('tech-rsi-badge');
+            rsiBadge.textContent = rec.rsi < 30 ? 'Oversold (Buy)' : rec.rsi > 70 ? 'Overbought (Wait)' : 'Neutral';
+            rsiBadge.className = `px-2 py-0.5 rounded-full text-xs font-bold ${rec.rsi < 30 ? 'bg-emerald-100 text-emerald-700' : rec.rsi > 70 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}`;
+
+            document.getElementById('tech-bb-upper').textContent = fmtINR(rec.bb.upper, 0);
+            document.getElementById('tech-bb-mid').textContent = fmtINR(rec.bb.mid, 0);
+            document.getElementById('tech-bb-lower').textContent = fmtINR(rec.bb.lower, 0);
+            const volPct = ((rec.bb.std / rec.bb.mid) * 100).toFixed(2);
+            document.getElementById('tech-volatility').textContent = `${volPct}% (${volPct < 0.5 ? 'Low' : 'Moderate'})`;
+
+            // Moving Averages Matrix
+            const mas = [
+                { name: 'SMA (5)', val: calcSMA(STATE.prices, 5) },
+                { name: 'SMA (10)', val: calcSMA(STATE.prices, 10) },
+                { name: 'SMA (20)', val: calcSMA(STATE.prices, 20) },
+                { name: 'SMA (50)', val: calcSMA(STATE.prices, 50) },
+                { name: 'EMA (12)', val: calcEMA(STATE.prices, 12) },
+                { name: 'EMA (26)', val: calcEMA(STATE.prices, 26) }
+            ];
+            document.getElementById('ma-matrix-body').innerHTML = mas.map(m => {
+                const sig = p >= m.val ? 'BUY' : 'SELL';
+                return `<tr><td class="py-2 font-sans font-semibold">${m.name}</td><td class="py-2">${fmtINR(m.val)}</td><td class="py-2 text-right"><span class="px-2 py-0.5 rounded font-bold ${sig === 'BUY' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-400'}">${sig}</span></td></tr>`;
+            }).join('');
+
+            // Pivot Points
+            const H = Math.max(...STATE.prices.slice(-40)), L = Math.min(...STATE.prices.slice(-40)), C = p;
+            const P = (H + L + C) / 3;
+            const pivots = [
+                { lvl: 'Resistance R2', val: P + (H - L), note: 'Strong Supply Zone' },
+                { lvl: 'Resistance R1', val: 2 * P - L, note: 'Immediate Resistance' },
+                { lvl: 'Pivot Point (P)', val: P, note: 'Equilibrium Level' },
+                { lvl: 'Support S1', val: 2 * P - H, note: 'Ideal Dip Entry' },
+                { lvl: 'Support S2', val: P - (H - L), note: 'Strong Accumulation Floor' }
+            ];
+            document.getElementById('pivot-table-body').innerHTML = pivots.map(pv => `
+                <tr><td class="py-2 font-sans font-semibold">${pv.lvl}</td><td class="py-2 font-bold">${fmtINR(pv.val)}</td><td class="py-2 text-right font-sans text-slate-500">${pv.note}</td></tr>
+            `).join('');
+
+            // Bollinger Chart
+            const c = getChartColors();
+            const recent = STATE.prices.slice(-30);
+            const lbls = STATE.timestamps.slice(-30);
+            const bbUp = recent.map(() => rec.bb.upper);
+            const bbLow = recent.map(() => rec.bb.lower);
+
+            if (charts.bollinger) {
+                charts.bollinger.data.labels = lbls;
+                charts.bollinger.data.datasets[0].data = recent;
+                charts.bollinger.data.datasets[1].data = bbUp;
+                charts.bollinger.data.datasets[2].data = bbLow;
+                charts.bollinger.update('none');
+            } else {
+                charts.bollinger = new Chart(document.getElementById('bollingerChart'), {
+                    type: 'line',
+                    data: {
+                        labels: lbls,
+                        datasets: [
+                            { label: 'Price', data: recent, borderColor: '#C59B27', borderWidth: 2, pointRadius: 0 },
+                            { label: 'Upper BB', data: bbUp, borderColor: '#DC2626', borderDash: [4, 4], borderWidth: 1.2, pointRadius: 0 },
+                            { label: 'Lower BB', data: bbLow, borderColor: '#059669', borderDash: [4, 4], borderWidth: 1.2, pointRadius: 0 }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { maxTicksLimit: 5, color: c.text } }, y: { ticks: { color: c.text } } } }
+                });
+            }
+
+            // 7-Day Statistical Forecast
+            const drift = (p - STATE.prices[STATE.prices.length - 20]) / 20;
+            const fLabels = ['Today', 'Day +1', 'Day +2', 'Day +3', 'Day +4', 'Day +5', 'Day +6', 'Day +7'];
+            const fMid = [], fHi = [], fLo = [];
+            for (let d = 0; d <= 7; d++) {
+                const proj = p + (drift * d * 1.4) + (d * 6);
+                fMid.push(Number(proj.toFixed(2)));
+                fHi.push(Number((proj + d * 18).toFixed(2)));
+                fLo.push(Number((proj - d * 16).toFixed(2)));
+            }
+            document.getElementById('tech-forecast-target').textContent = fmtINR(fMid[7]);
+            document.getElementById('tech-forecast-range').textContent = `${fmtINR(fLo[7], 0)} – ${fmtINR(fHi[7], 0)}`;
+
+            if (charts.forecast) {
+                charts.forecast.data.datasets[0].data = fMid;
+                charts.forecast.data.datasets[1].data = fHi;
+                charts.forecast.data.datasets[2].data = fLo;
+                charts.forecast.update('none');
+            } else {
+                charts.forecast = new Chart(document.getElementById('forecastChart'), {
+                    type: 'line',
+                    data: {
+                        labels: fLabels,
+                        datasets: [
+                            { label: 'Forecast', data: fMid, borderColor: '#C59B27', borderWidth: 2.5, tension: 0.3 },
+                            { label: 'Upper 95%', data: fHi, borderColor: 'rgba(5,150,105,0.4)', borderDash: [3, 3], fill: '+1', backgroundColor: 'rgba(197,155,39,0.1)', pointRadius: 0 },
+                            { label: 'Lower 95%', data: fLo, borderColor: 'rgba(220,38,38,0.4)', borderDash: [3, 3], pointRadius: 0 }
+                        ]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { color: c.text } }, y: { ticks: { color: c.text } } } }
+                });
+            }
+        }
+
+        // --- 11. PAGE 3: ADVISOR, SIP & CONVERTER ---
+        function calculateAdvisor() {
+            const budget = Math.max(500, Number(document.getElementById('adv-budget').value) || 50000);
+            const risk = document.getElementById('adv-risk').value;
+            const p = STATE.currentPrice;
+            const splits = risk === 'aggressive' ? [0.5, 0.3, 0.2] : risk === 'conservative' ? [0.25, 0.35, 0.4] : [0.4, 0.35, 0.25];
+            const prices = [p, p * 0.99, p * 0.978];
+            const titles = ['Tranche 1 — Market Order Now', 'Tranche 2 — Limit Order at Support S1 (-1.0%)', 'Tranche 3 — Limit Order at Support S2 (-2.2%)'];
+
+            let totalG = 0;
+            const html = splits.map((s, i) => {
+                const amt = budget * s;
+                const netGoldAmt = amt / 1.03; // net of 3% GST
+                const grams = netGoldAmt / prices[i];
+                totalG += grams;
+                return `
+                    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-bold">${titles[i]}</div>
+                            <div class="text-[11px] text-slate-500 font-mono">Target Rate: ${fmtINR(prices[i])}/g • Allocation: ${Math.round(s * 100)}%</div>
+                        </div>
+                        <div class="text-right font-mono">
+                            <div class="text-sm font-bold text-slate-900 dark:text-white">${fmtINR(amt, 0)}</div>
+                            <div class="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">${grams.toFixed(3)} g (24K)</div>
+                        </div>
+                    </div>`;
+            }).join('');
+            document.getElementById('adv-tranches-container').innerHTML = html;
+            document.getElementById('adv-total-grams').textContent = `Est. Total: ${totalG.toFixed(3)}g (Net of 3% GST)`;
+        }
+
+        function calculateSIP() {
+            const P = Number(document.getElementById('sip-amt').value);
+            const r = Number(document.getElementById('sip-rate').value) / 100 / 12;
+            const n = Number(document.getElementById('sip-years').value) * 12;
+            document.getElementById('sip-amt-label').textContent = fmtINR(P, 0);
+            document.getElementById('sip-rate-label').textContent = `${document.getElementById('sip-rate').value}%`;
+            document.getElementById('sip-years-label').textContent = `${document.getElementById('sip-years').value} Years`;
+
+            const invested = P * n;
+            const fv = P * ((Math.pow(1 + r, n) - 1) / r) * (1 + r);
+            const gain = fv - invested;
+
+            document.getElementById('sip-invested').textContent = fmtINR(invested, 0);
+            document.getElementById('sip-total').textContent = fmtINR(fv, 0);
+
+            if (charts.sip) {
+                charts.sip.data.datasets[0].data = [Math.round(invested), Math.round(gain)];
+                charts.sip.update();
+            } else {
+                charts.sip = new Chart(document.getElementById('sipChart'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Total Invested', 'Wealth Gained'],
+                        datasets: [{ data: [Math.round(invested), Math.round(gain)], backgroundColor: ['#0F172A', '#C59B27'], borderWidth: 0 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'bottom' } } }
+                });
+            }
+        }
+
+        function setConvGrams(g) { document.getElementById('conv-grams').value = g; updateConverter(); }
+        function updateConverter() {
+            const g = Number(document.getElementById('conv-grams').value) || 0;
+            const pur = document.getElementById('conv-purity').value;
+            const mult = pur === '24K' ? 1 : pur === '22K' ? 0.9167 : 0.75;
+            const base = g * STATE.currentPrice * mult;
+            const gst = base * 0.03;
+            document.getElementById('conv-base').textContent = fmtINR(base);
+            document.getElementById('conv-gst').textContent = fmtINR(gst);
+            document.getElementById('conv-total').textContent = fmtINR(base + gst);
+        }
+
+        // --- 12. PAGE 4: PRICE ALERTS ENGINE ---
+        function getPurityPrice(pur) {
+            return pur === '24K' ? STATE.currentPrice : pur === '22K' ? STATE.currentPrice * 0.9167 : STATE.currentPrice * 0.75;
+        }
+        function updateAlertTargetPlaceholder() {
+            const pur = document.getElementById('alert-purity').value;
+            document.getElementById('alert-target').value = Number((getPurityPrice(pur) * 0.995).toFixed(2));
+        }
+        function applyAlertOffset(pct) {
+            const pur = document.getElementById('alert-purity').value;
+            document.getElementById('alert-target').value = Number((getPurityPrice(pur) * (1 + pct)).toFixed(2));
+            document.getElementById('alert-condition').value = pct < 0 ? 'below' : 'above';
+        }
+        function createAlert(e) {
+            e.preventDefault();
+            const newAlert = {
+                id: Date.now(),
+                purity: document.getElementById('alert-purity').value,
+                condition: document.getElementById('alert-condition').value,
+                target: Number(document.getElementById('alert-target').value),
+                sound: document.getElementById('ch-sound').checked,
+                email: document.getElementById('ch-email').checked,
+                sms: document.getElementById('ch-sms').checked,
+                note: document.getElementById('alert-note').value || 'Price Target Alert'
+            };
+            STATE.alerts.unshift(newAlert);
+            savePersistedData();
+            renderAlerts();
+            showToast(`Alert created: ${newAlert.purity} ${newAlert.condition} ${fmtINR(newAlert.target)}`, 'success');
+            document.getElementById('alert-note').value = '';
+        }
+        function deleteAlert(id) {
+            STATE.alerts = STATE.alerts.filter(a => a.id !== id);
+            savePersistedData();
+            renderAlerts();
+        }
+        function triggerAlertObj(a, priceNow) {
+            if (a.sound) playChime();
+            showToast(`🔔 ALERT TRIGGERED: ${a.purity} hit ${fmtINR(priceNow)} (${a.note})`, 'alert');
+            STATE.triggeredAlerts.unshift({ ...a, triggeredAt: fmtTime(new Date()), triggeredPrice: priceNow });
+            STATE.alerts = STATE.alerts.filter(x => x.id !== a.id);
+            savePersistedData();
+            renderAlerts();
+        }
+        function testTriggerAlert(id) {
+            const a = STATE.alerts.find(x => x.id === id);
+            if (a) triggerAlertObj(a, getPurityPrice(a.purity));
+        }
+        function checkPriceAlerts() {
+            const toTrigger = [];
+            STATE.alerts.forEach(a => {
+                const cur = getPurityPrice(a.purity);
+                if ((a.condition === 'below' && cur <= a.target) || (a.condition === 'above' && cur >= a.target)) {
+                    toTrigger.push({ alert: a, price: cur });
+                }
+            });
+            toTrigger.forEach(item => triggerAlertObj(item.alert, item.price));
+        }
+        function clearTriggeredAlerts() {
+            STATE.triggeredAlerts = [];
+            savePersistedData();
+            renderAlerts();
+        }
+        function renderAlerts() {
+            const activeEl = document.getElementById('active-alerts-list');
+            activeEl.innerHTML = STATE.alerts.length ? STATE.alerts.map(a => `
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded bg-gold-500/20 text-gold-600 dark:text-gold-400 text-[10px] font-bold">${a.purity}</span>
+                            <span class="text-xs font-bold">${a.condition === 'below' ? 'Drops Below' : 'Rises Above'} <span class="font-mono text-sm">${fmtINR(a.target)}</span></span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1">${a.note}</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="testTriggerAlert(${a.id})" class="px-2.5 py-1 rounded-lg bg-navy-900 dark:bg-gold-500 text-white dark:text-navy-950 text-[11px] font-semibold">Test Trigger</button>
+                        <button onclick="deleteAlert(${a.id})" class="px-2 py-1 rounded-lg bg-rose-100 dark:bg-rose-500/20 text-rose-600 text-[11px] font-semibold">Delete</button>
+                    </div>
+                </div>
+            `).join('') : `<p class="text-xs text-slate-400 text-center py-4">No active alerts. Create one on the left!</p>`;
+
+            const trigEl = document.getElementById('triggered-alerts-list');
+            trigEl.innerHTML = STATE.triggeredAlerts.length ? STATE.triggeredAlerts.map(t => `
+                <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex justify-between items-center">
+                    <span><strong>${t.purity}</strong> ${t.condition} ${fmtINR(t.target)} — Triggered at <strong>${fmtINR(t.triggeredPrice)}</strong></span>
+                    <span class="font-mono text-slate-500">${t.triggeredAt}</span>
+                </div>
+            `).join('') : `<p class="text-slate-400 text-center py-3">No triggered alerts yet.</p>`;
+        }
+
+        // --- 13. PAGE 5: VIRTUAL PORTFOLIO & PAPER TRADING ---
+        function setTradeMode(mode) {
+            STATE.tradeMode = mode;
+            const isBuy = mode === 'BUY';
+            document.getElementById('tab-trade-buy').className = `py-2 rounded-lg text-xs font-bold ${isBuy ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}`;
+            document.getElementById('tab-trade-sell').className = `py-2 rounded-lg text-xs font-bold ${!isBuy ? 'bg-rose-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}`;
+            const btn = document.getElementById('btn-execute-trade');
+            btn.textContent = isBuy ? 'Execute Virtual Buy' : 'Execute Virtual Sell';
+            btn.className = `w-full py-3 rounded-xl text-white font-bold text-sm shadow transition ${isBuy ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}`;
+            syncTradeInputs('inr');
+        }
+        function syncTradeInputs(source) {
+            const rate = STATE.tradeMode === 'BUY' ? STATE.currentPrice : STATE.currentPrice * 0.97;
+            const gstMult = STATE.tradeMode === 'BUY' ? 1.03 : 1.0;
+            if (source === 'inr') {
+                const inr = Number(document.getElementById('trade-inr').value) || 0;
+                const g = (inr / gstMult) / rate;
+                document.getElementById('trade-grams').value = g.toFixed(4);
+                document.getElementById('trade-gst-amt').textContent = fmtINR(STATE.tradeMode === 'BUY' ? inr - (inr / 1.03) : 0);
+            } else {
+                const g = Number(document.getElementById('trade-grams').value) || 0;
+                const inr = g * rate * gstMult;
+                document.getElementById('trade-inr').value = inr.toFixed(2);
+                document.getElementById('trade-gst-amt').textContent = fmtINR(STATE.tradeMode === 'BUY' ? inr - (g * rate) : 0);
+            }
+            document.getElementById('trade-live-rate').textContent = fmtINR(rate) + '/g';
+        }
+        function executeTrade() {
+            const inr = Number(document.getElementById('trade-inr').value) || 0;
+            const g = Number(document.getElementById('trade-grams').value) || 0;
+            if (inr <= 0 || g <= 0) return;
+
+            if (STATE.tradeMode === 'BUY') {
+                if (inr > STATE.portfolio.cash) return showToast('Insufficient virtual cash balance!', 'warning');
+                const prevVal = STATE.portfolio.grams * STATE.portfolio.avgBuyPrice;
+                STATE.portfolio.cash -= inr;
+                STATE.portfolio.grams += g;
+                STATE.portfolio.avgBuyPrice = (prevVal + (g * STATE.currentPrice)) / STATE.portfolio.grams;
+                STATE.portfolio.history.unshift({ time: fmtTime(new Date()), type: 'BUY', rate: STATE.currentPrice, grams: g, total: inr });
+                showToast(`Bought ${g.toFixed(4)}g 24K Gold for ${fmtINR(inr)}`, 'success');
+            } else {
+                if (g > STATE.portfolio.grams + 0.0001) return showToast('Insufficient gold balance to sell!', 'warning');
+                STATE.portfolio.grams = Math.max(0, STATE.portfolio.grams - g);
+                STATE.portfolio.cash += inr;
+                if (STATE.portfolio.grams < 0.0001) STATE.portfolio.avgBuyPrice = 0;
+                STATE.portfolio.history.unshift({ time: fmtTime(new Date()), type: 'SELL', rate: STATE.currentPrice * 0.97, grams: g, total: inr });
+                showToast(`Sold ${g.toFixed(4)}g 24K Gold for ${fmtINR(inr)}`, 'info');
+            }
+            savePersistedData();
+            updatePortfolioUI();
+        }
+        function resetPortfolio() {
+            STATE.portfolio = { cash: 100000, grams: 0, avgBuyPrice: 0, history: [] };
+            savePersistedData();
+            updatePortfolioUI();
+            showToast('Virtual Portfolio reset to ₹1,00,000', 'info');
+        }
+        function updatePortfolioUI() {
+            const p = STATE.portfolio;
+            const curVal = p.grams * STATE.currentPrice * 0.97;
+            const costBasis = p.grams * p.avgBuyPrice;
+            const pnl = p.grams > 0 ? curVal - costBasis : 0;
+            const pnlPct = costBasis > 0 ? (pnl / costBasis) * 100 : 0;
+
+            document.getElementById('port-cash').textContent = fmtINR(p.cash);
+            document.getElementById('port-grams').textContent = p.grams.toFixed(4) + ' g';
+            document.getElementById('port-avg').textContent = fmtINR(p.avgBuyPrice);
+            document.getElementById('port-val').textContent = fmtINR(curVal);
+            const pnlEl = document.getElementById('port-pnl');
+            pnlEl.textContent = `${pnl >= 0 ? '+' : ''}${fmtINR(pnl)} (${pnlPct.toFixed(2)}%)`;
+            pnlEl.className = `text-xl font-bold font-mono mt-1 ${pnl > 0 ? 'text-emerald-600' : pnl < 0 ? 'text-rose-600' : 'text-slate-500'}`;
+
+            document.getElementById('port-history-body').innerHTML = p.history.length ? p.history.map(h => `
+                <tr>
+                    <td class="py-2 text-slate-500">${h.time}</td>
+                    <td class="py-2"><span class="px-2 py-0.5 rounded font-bold ${h.type === 'BUY' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${h.type}</span></td>
+                    <td class="py-2">${fmtINR(h.rate)}</td>
+                    <td class="py-2">${h.grams.toFixed(4)}g</td>
+                    <td class="py-2 text-right font-bold">${fmtINR(h.total)}</td>
+                </tr>
+            `).join('') : `<tr><td colspan="5" class="py-6 text-center text-slate-400 font-sans">No trades executed yet. Try buying digital gold on the left!</td></tr>`;
+        }
+        function exportPortfolioCSV() {
+            if (!STATE.portfolio.history.length) return showToast('No transactions to export', 'warning');
+            const rows = [['Time', 'Type', 'Rate(INR/g)', 'Grams', 'Total(INR)'], ...STATE.portfolio.history.map(h => [h.time, h.type, h.rate, h.grams, h.total])];
+            const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'auragold_virtual_trades.csv';
+            a.click();
+        }
+
+        // --- 14. PAGE 6: CITIES & FAQ ---
+        const CITIES = [
+            { name: 'Coimbatore', spread: 18 }, { name: 'Chennai', spread: 20 }, { name: 'Mumbai', spread: 0 },
+            { name: 'Delhi', spread: 15 }, { name: 'Bengaluru', spread: 5 }, { name: 'Hyderabad', spread: 8 },
+            { name: 'Kolkata', spread: 10 }, { name: 'Kochi', spread: 12 }
+        ];
+        function updateCityRates() {
+            document.getElementById('city-rates-body').innerHTML = CITIES.map(c => {
+                const p24 = STATE.currentPrice + c.spread;
+                const p22 = p24 * 0.9167;
+                return `<tr>
+                    <td class="p-3 font-sans font-bold">${c.name}</td>
+                    <td class="p-3">${fmtINR(p24)}</td>
+                    <td class="p-3 font-semibold">${fmtINR(p24 * 8, 0)}</td>
+                    <td class="p-3">${fmtINR(p22)}</td>
+                    <td class="p-3 font-semibold text-gold-600 dark:text-gold-400">${fmtINR(p22 * 8, 0)}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        const FAQS = [
+            { q: 'How does the Smart Buying Recommendation Engine calculate its score?', a: 'It computes a weighted composite score (0–100) using RSI(14) at 35%, SMA(10) vs SMA(30) trend at 30%, Bollinger Band %B position at 20%, and short-term momentum at 15%.' },
+            { q: 'Why is there a 3% difference between Buy and Sell prices?', a: 'Digital gold platforms include a ~3% bid-ask spread covering vault insurance, trustee fees, and bullion hedging, plus 3% GST on purchases.' },
+            { q: 'Can I test price alerts during a live presentation?', a: 'Yes! Use the "Dip -1.5%" or "Rally +1.5%" buttons in the top Viva Demo toolbar, or click "Test Trigger" on any active alert.' },
+            { q: 'What is 1 Pavan (Sovereign) in South India?', a: '1 Pavan (or Sovereign) equals exactly 8 grams of gold, commonly quoted in 22K (916 Hallmarked) across Tamil Nadu and Kerala.' }
+        ];
+        function initFAQs() {
+            document.getElementById('faq-container').innerHTML = FAQS.map((f, i) => `
+                <div class="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                    <button onclick="document.getElementById('faq-ans-${i}').classList.toggle('hidden')" class="w-full text-left px-4 py-3 text-xs font-bold flex justify-between items-center bg-slate-50 dark:bg-slate-800/50">
+                        <span>${f.q}</span><span class="text-gold-500">+</span>
+                    </button>
+                    <div id="faq-ans-${i}" class="hidden px-4 py-3 text-xs text-slate-600 dark:text-slate-400">${f.a}</div>
+                </div>
+            `).join('');
+        }
+
+        // --- 15. NAVIGATION & THEME TOGGLE ---
+        const PAGE_META = {
+            dashboard: ['Market Dashboard', 'Real-time 24K digital gold feed & composite buying signals'],
+            technical: ['Technical Analysis & Forecast', 'Live RSI(14), Moving Averages, Bollinger Bands & 7-Day Projection'],
+            advisor: ['Smart Advisor & Calculators', 'Personalized tranche planning, Gold SIP & GST unit converter'],
+            alerts: ['Price Alerts & Watchlist', 'Automated real-time target monitoring with Web Audio chimes'],
+            portfolio: ['Virtual Portfolio & Simulator', 'Risk-free paper trading with ₹1,00,000 virtual capital'],
+            insights: ['Market Insights & Gold Guide', 'Live Indian city rates, taxation rules & investor knowledge hub'],
+            about: ['About Project & Architecture', 'B.Tech IT 3rd Year — Batch 8 FinTech Project Showcase']
+        };
+
+        function switchPage(pageId) {
+            STATE.currentPage = pageId;
+            document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+            document.getElementById('page-' + pageId).classList.add('active');
+
+            document.querySelectorAll('.nav-btn').forEach(b => {
+                const active = b.dataset.nav === pageId;
+                b.className = `nav-btn w-full flex items-center ${b.dataset.nav === 'alerts' ? 'justify-between' : 'gap-3'} px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${active ? 'bg-gold-500/15 text-gold-400 border border-gold-500/20' : 'text-slate-300 hover:bg-slate-800/70 hover:text-white'}`;
+            });
+
+            document.getElementById('page-title').textContent = PAGE_META[pageId][0];
+            document.getElementById('page-subtitle').textContent = PAGE_META[pageId][1];
+
+            // Close mobile sidebar if open
+            document.getElementById('sidebar').classList.add('-translate-x-full');
+            document.getElementById('sidebar-overlay').classList.add('hidden');
+
+            // Refresh page-specific visuals
+            updateAllUI();
+            if (pageId === 'advisor') calculateSIP();
+            if (pageId === 'alerts') { updateAlertTargetPlaceholder(); renderAlerts(); }
+        }
+
+        function toggleMobileSidebar() {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+            document.getElementById('sidebar-overlay').classList.toggle('hidden');
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.classList.toggle('dark');
+            document.getElementById('theme-icon').setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+            lucide.createIcons();
+            updateMainChart();
+        }
+
+        // --- 16. BOOTSTRAP APPLICATION ---
+        window.onload = function() {
+            lucide.createIcons();
+            initHistoricalData();
+            loadPersistedData();
+            initFAQs();
+            updateAlertTargetPlaceholder();
+            renderAlerts();
+            calculateAdvisor();
+            updateConverter();
+            updatePortfolioUI();
+            updateCityRates();
+            updateAllUI();
+
+            tickInterval = setInterval(() => {
+                if (STATE.isLive) marketTick(0);
+            }, 2000);
+        };
+    </script>
+</body>
+</html>
